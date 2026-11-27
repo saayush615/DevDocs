@@ -25,6 +25,8 @@ model User {
   documents     Document[]
   conversations Conversation[]
   usageDaily    UsageDaily[]
+  apiTokens     ApiToken[]
+  flags         Flag[]
 }
 
 model Session {
@@ -86,6 +88,7 @@ model Document {
   status     DocumentStatus @default(pending)
   chunkCount Int            @default(0)
   createdAt  DateTime       @default(now())
+  flags      Flag[]
 
   @@index([userId])
 }
@@ -123,4 +126,31 @@ model UsageDaily {
   uploadCount Int      @default(0)
 
   @@unique([userId, date]) // one row per user per day (the combination of userId + date must be unique across the whole table)
+}
+
+model ApiToken {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  tokenHash   String    @unique
+  tokenPrefix String
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Flag {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  reason     String
+  note       String?   @db.Text
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
 }
