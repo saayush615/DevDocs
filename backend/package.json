@@ -19,6 +19,9 @@
   "packageManager": "pnpm@10.30.2",
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.6.29",
+    "@modelcontextprotocol/express": "^2.0.2",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "better-auth": "^1.6.29",
