@@ -152,3 +152,58 @@ def search_chunks(
         }
         for doc, score in hits
     ]
+
+
+def list_document_chunks(document_id: str, user_id: str) -> list[dict]:
+    """Return every chunk of one document, filtered by both user and document.
+
+    The user_id filter is mandatory. A document id alone must not leak another
+    user's chunks.
+    """
+    doc_filter = Filter(
+        must=[
+            FieldCondition(
+                key="metadata.user_id",
+                match=MatchValue(value=user_id),
+            ),
+            FieldCondition(
+                key="metadata.document_id",
+                match=MatchValue(value=document_id),
+            ),
+        ]
+    )
+
+    chunks: list[dict] = []
+    offset = None
+    while True:
+        points, offset = client.scroll(
+            collection_name=settings.QDRANT_COLLECTION,
+            scroll_filter=doc_filter,
+            limit=128,
+            offset=offset,
+            with_payload=True,
+            with_vectors=False,
+        )
+        for point in points:
+            payload = point.payload or {}
+            meta = payload.get("metadata")
+            if not isinstance(meta, dict):
+                meta = payload
+            page = meta.get("page")
+            text = payload.get("page_content")
+            if not isinstance(text, str):
+                preview = meta.get("content_preview")
+                text = preview if isinstance(preview, str) else ""
+            index = meta.get("chunk_index", 0)
+            chunks.append(
+                {
+                    "chunk_index": index if isinstance(index, int) else 0,
+                    "content": text,
+                    "page": page if isinstance(page, int) else None,
+                }
+            )
+        if offset is None or len(chunks) >= 5000:
+            break
+
+    chunks.sort(key=lambda chunk: chunk["chunk_index"])
+    return chunks

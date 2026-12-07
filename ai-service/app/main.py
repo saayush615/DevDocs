@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import ingest, query, transcribe
+from app.routers import ingest, query, retrieval, transcribe
 from app.services.vector_store import init_collection
 
 # Lifespan Function
@@ -39,6 +39,7 @@ app.add_middleware(
 app.include_router(ingest.router)
 app.include_router(query.router)
 app.include_router(transcribe.router)
+app.include_router(retrieval.router)
 
 
 # Health check endpoint

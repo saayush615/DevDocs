@@ -54,6 +54,41 @@ class TranscribeResponse(BaseModel):
     text: str
 
 
+class SearchRequest(BaseModel):
+    """Chunk search for the MCP search_docs tool. user_id is the isolation key."""
+    user_id: str
+    query: str = Field(min_length=1)
+    top_k: int = Field(default=5, ge=1, le=10)
+
+
+class SearchHit(BaseModel):
+    document_id: str
+    chunk_index: int
+    content_preview: str
+    page: int | None = None
+    score: float
+
+
+class SearchResponse(BaseModel):
+    hits: list[SearchHit]
+
+
+class DocumentChunksRequest(BaseModel):
+    """Load every chunk of one document. Both ids are required so a caller cannot scan another user."""
+    user_id: str
+    document_id: str
+
+
+class DocumentChunk(BaseModel):
+    chunk_index: int
+    content: str
+    page: int | None = None
+
+
+class DocumentChunksResponse(BaseModel):
+    chunks: list[DocumentChunk]
+
+
 class QueryResponse(BaseModel):
     """What we always return — JSON endpoint + final SSE event share this shape."""
     answer: str
