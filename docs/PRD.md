@@ -1,6 +1,6 @@
 # DevDocs Copilot — PRD
 
-**Source of truth:** Architecture, scope, and phase boundaries. Demo focus: Working LangGraph + rate limiting + PDF ingestion + voice input (STT only; TTS deferred).
+**Source of truth:** Architecture, scope, and phase boundaries. V0–V3 are shipped (LangGraph, rate limits, PDF, voice input, multi-hop, MCP). **V4 is the final phase:** defect fixes and lifecycle polish. No new product surface.
 
 **Rule:** Frontend never calls AI service directly. Node is the single auth/policy boundary. All retrieval filtered by `user_id` at Qdrant level.
 
@@ -257,12 +257,46 @@ FastAPI must never be called from the frontend directly. All FastAPI endpoints r
 - **Guardrails (V0):** `input_guard` (regex + Guardrails AI ProfanityFree) before classify; `grounding_check` fail-closed; `output_guard` (ProfanityFree+BanList) after final. Env-toggleable.
 - **Observability:** LangSmith on every run (spans, route, grounding, token usage).
 - **Streaming:** SSE FastAPI→Node→client; citations in trailing `done` event.
-- **Security:** SSRF protection for URL ingestion (V2+), content-hash dedup, size caps, never expose secrets, never call FastAPI from frontend.
+- **Security:** Size caps, never expose secrets, never call FastAPI from the frontend. SSRF protection applies only if URL ingestion is ever added (it is out of scope).
 - **Config:** Env-driven (`.env` only; never hardcoded). Never read/commit `.env` (use `.env.example`).
 - **Code:** TS strict (Node/Next), Python type hints (FastAPI). ESLint+Prettier per package. `pnpm` (frontend/backend), `uv` (ai-service). No comments unless asked.
+
+---
+
+## 7. V4 — Final polish
+
+V0 through V3 delivered the product: auth, quotas, burst limits, guardrails, PDF provenance, voice input, multi-hop RAG, and the MCP server. V4 is the close-out. Ship the items below, then stop.
+
+### 7.1 Defects
+
+- **`top_k` is dropped.** Node’s AI client JSON-encodes `tok_k`. FastAPI’s `QueryRequest` only accepts `top_k` (default 5). Every web and MCP query therefore retrieves at the default depth. V4 renames the field to `top_k`.
+- **Documents have no end of life.** `DELETE /api/conversation/:id` exists. Documents have upload, list, and get only. Lifetime document caps (`COUNT(*)` at create) then trap the user: a failed or obsolete file cannot be removed, and its Qdrant points are never deleted. V4 adds `DELETE /api/document/:id`, scoped by `user_id`, which deletes the Postgres row and the matching Qdrant points (`document_id` + `user_id`). A `failed` document can be retried without creating a second row.
+- **The SSE stream is a replay.** `POST /query/stream` calls `graph.ainvoke()`, then splits the finished answer on spaces. The client cannot show tokens until the graph has fully finished, and a dropped connection still paid for the whole run before the first byte. V4 streams from the answer-producing node via `graph.astream()`. Citations and `route_taken` stay on the trailing `done` event. Node keeps proxying SSE and still persists the assistant message only after `done`.
+
+### 7.2 Operability
+
+- **Health.** `GET /api` and `GET /` return welcome text. V4 replaces them with probes: Node `GET /api/health` checks Postgres; FastAPI `GET /health` checks that the `doc_chunks` collection is reachable. Neither probe calls the LLM.
+- **Second-machine setup.** The README must include `pnpm prisma migrate dev`, `pnpm prisma generate`, copying `ai-service/app/.env.example` → `ai-service/app/.env`, installing the Python env, and the rule that backend `AI_SERVICE_TOKEN` equals ai-service `SERVICE_TOKEN`.
+- **Proof, not an eval harness.** One CI workflow runs lint + format check + typecheck (`pnpm build` in backend and frontend). A small smoke set covers: retrieval filtered by `user_id` (no cross-user hits), ingest `status !== "embedded"` flips the document to `failed`, and quota or burst rejection returns `429` before any SSE bytes. No golden-set scoring, no BM25, no cross-encoder.
+
+### 7.3 Spec
+
+This document is the source of truth and it has drifted: two sections titled “Architecture”, two sections numbered 6, and a “Planned” `UsageDaily` that already shipped. V4 rewrites those sections so each behavior is described once, as it exists in code, and moves anything not built into Non-Goals.
+
+### 7.4 Acceptance
+
+- Web and MCP queries send `top_k`, and retrieval uses that value.
+- Deleting a document removes the row, frees the lifetime slot, and deletes that user’s chunks for that document only.
+- Chat shows tokens during generation. Citations arrive once, on `done`.
+- A clean machine can follow the README to sign up, upload a PDF, and receive a page-cited answer.
+- CI is green on lint and typecheck, and the three smoke checks above are automated.
+
+### 7.5 Out of V4
+
+WhatsApp, text-to-speech, semantic memory, email verification, per-token budgets, GitHub or URL ingestion, organization tenancy, RBAC, departments, Slack, Discord, and an admin UI. Those stay non-goals. Product ends at V4.
 
 ---
 **Rules:** Never read/commit `.env` (use `.env.example` only). ESM requires `.js` extensions. Prisma client in `backend/src/generated/prisma` (gitignored) — run `prisma generate`. AI `/ingest` can return 200 on failure — check `status !== 'embedded'`. Avoid adding comments.
 
 ---
-*Last updated: 2026-11-17.*
+*Last updated: 2026-12-07.*

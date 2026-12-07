@@ -120,7 +120,30 @@ final_answer → END
 - [x] MCP server on Node (`search_docs`, `get_document`, `query`, `create_flag`)
 - [x] External agents can query a user's knowledge with correct isolation
 
-**Explicitly deferred:** WhatsApp, semantic memory layer (mem0-style), signup abuse guard (email verification/IP throttling), per-token usage metering (FastAPI-reported token budgets), BM25/cross-encoder retrieval upgrades, GitHub repo/URL ingestion (beyond MVP PDF), text-to-speech (TTS) for spoken answers.
+### V4 — Final polish
+**Goal:** Finish the product that already shipped. V4 closes defects and lifecycle holes. It does not add a new product surface.
+
+The V0–V3 feature set is in place: auth, quotas, burst limits, PDF + provenance, voice input, multi-hop, and MCP. What is left is the difference between a demo that works on the happy path and one you can hand to someone else.
+
+**Fix first**
+- [ ] **Retrieval depth:** Node sends `tok_k` on the query body (`backend/src/services/aiClient.service.ts`). FastAPI only reads `top_k`, so the field is ignored and every query uses the default of 5. Rename the key.
+- [ ] **Document lifecycle:** Conversations can be deleted. Documents cannot. A failed or unwanted file still counts toward the lifetime document cap, and its chunks stay in Qdrant. Add delete (Postgres row + Qdrant points for that `document_id` and `user_id`) and a retry for `failed` uploads.
+- [ ] **Streaming honesty:** `/query/stream` runs the graph with `ainvoke()`, then replays the finished answer word by word. Stream tokens from the answer node with `astream`, and keep citations on the trailing `done` event.
+
+**Make it runnable and checkable**
+- [ ] **Health:** Replace the welcome strings with `GET /api/health` (Node: Postgres) and `GET /health` (FastAPI: Qdrant). Docker already health-checks Postgres; the app processes do not.
+- [ ] **Setup in this README:** `pnpm prisma migrate dev`, copy `ai-service/app/.env.example` to `ai-service/app/.env`, install Python deps, and note that `AI_SERVICE_TOKEN` and `SERVICE_TOKEN` must match.
+- [ ] **Smoke tests + one CI workflow:** user A cannot retrieve user B’s chunks; ingest that returns a non-`embedded` status marks the document `failed`; a quota or burst `429` is returned before SSE starts; lint + typecheck for all three packages. An eval harness stays out of scope.
+- [ ] **Spec cleanup:** `docs/PRD.md` still has two “Architecture” sections and two “6.” sections, and it still lists `UsageDaily` and PDF as planned. Reconcile the spec with the code and check the V2 acceptance boxes above only after a real PDF + voice pass.
+
+**V4 acceptance**
+- [ ] A query from the web app sends `top_k` and retrieval honors it
+- [ ] Deleting a document removes it from the list, the lifetime count, and Qdrant
+- [ ] Chat tokens arrive while the model is still generating; citations arrive once, on `done`
+- [ ] `docker compose up`, migrate, and the three dev servers is enough for a second machine to sign up, upload a PDF, and get a cited answer
+- [ ] CI runs lint and typecheck; the isolation and `429`-before-SSE checks are automated
+
+**Still out of scope:** WhatsApp, semantic memory (mem0-style), email verification, per-token budgets, BM25 or a cross-encoder, GitHub/URL ingestion, text-to-speech, org tenancy, RBAC, and an admin UI. Product ends at V4.
 
 ---
 
