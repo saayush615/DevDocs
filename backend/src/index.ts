@@ -9,7 +9,10 @@ import { conversationsRouter } from './routes/conversations.route.js';
 import { chatRouter } from './routes/chat.route.js';
 import { quotaRouter } from './routes/quota.route.js';
 import { voiceRouter } from './routes/voice.route.js';
-import { authBurstLimiter } from './middleware/rateLimit.js';
+import { mcpTokensRouter } from './routes/mcpTokens.route.js';
+import { flagsRouter } from './routes/flags.route.js';
+import { authBurstLimiter, chatBurstLimiter, mcpIpLimiter } from './middleware/rateLimit.js';
+import { attachMcpUser, handleMcp, mcpBearerAuth } from './mcp/handler.js';
 
 const app: Express = express();
 const port = 3001;
@@ -35,6 +38,10 @@ app.use('/api/conversation', conversationsRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/quota', quotaRouter);
 app.use('/api/voice', voiceRouter);
+app.use('/api/mcp/tokens', mcpTokensRouter);
+app.use('/api/flags', flagsRouter);
+
+app.all('/mcp', mcpIpLimiter, mcpBearerAuth, attachMcpUser, chatBurstLimiter, handleMcp);
 
 app.use(notFound);
 app.use(errorHandler);

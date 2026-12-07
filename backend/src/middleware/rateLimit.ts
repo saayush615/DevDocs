@@ -60,6 +60,15 @@ export const voiceBurstLimiter = rateLimit({
   handler: burstHandler('Too many transcription requests. Please wait a moment and try again.'),
 });
 
+export const mcpIpLimiter = rateLimit({
+  windowMs: readInt('RATE_MCP_WINDOW_MS', 60_000),
+  limit: readInt('RATE_MCP_MAX', 60),
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
+  handler: burstHandler('Too many MCP requests. Please wait a moment and try again.'),
+});
+
 export const uploadBurstLimiter = rateLimit({
   windowMs: UPLOAD_WINDOW_MS,
   limit: UPLOAD_MAX,
