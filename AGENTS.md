@@ -55,7 +55,7 @@ AI service (`ai-service/`): Python **3.14** venv at `ai-service/.venv`; run `uvi
 - Required env (`ai-service/app/.env` — note the template is **inside `app/`**, not the package root): `GOOGLE_API_KEY`, `GROQ_API_KEY`, `SERVICE_TOKEN`, `LLM_MODEL` (no default — **required**). Chat LLM is Groq via `langchain-groq` (`services/llm.py`, `@lru_cache` singleton, temperature 0); Gemini is **embeddings only** (`EMBEDDING_MODEL=gemini-embedding-001`, dim 768). Qdrant collection `doc_chunks` (created at startup with a `user_id` keyword payload index).
 - Settings come from pydantic-settings (`config.py`, `env_file='app/.env'`) and are a singleton — it copies LangSmith values into `os.environ` itself; don't re-do that.
 - `/query/stream` is **not true token streaming**: it runs the graph once via `ainvoke()`, then re-emits the final answer word-by-word. `graph.astream()` per-token streaming is a known stretch goal (comment in `routers/query.py`).
-- `multi_hop` is a real branch: `multi_hop_planner` emits ≤4 sub-queries, `retrieve_each` fans out with `Send` (each call still goes through `search_chunks` and the `user_id` filter), `synthesize` dedupes by `(document_id, chunk_index)` and drafts. Grounding retry returns to the planner and clears `hop_hits` with `Overwrite`. Do not fold this back into `simple_rag` or double `top_k`. MCP on Node is still open (V3 — Connect).
+- `multi_hop` is a real branch: `multi_hop_planner` emits ≤4 sub-queries, `retrieve_each` fans out with `Send` (each call still goes through `search_chunks` and the `user_id` filter), `synthesize` dedupes by `(document_id, chunk_index)` and drafts. Grounding retry returns to the planner and clears `hop_hits` with `Overwrite`. Do not fold this back into `simple_rag` or double `top_k`. The Node MCP server is mounted at `/mcp` and exposes `search_docs`, `get_document`, `query`, and `create_flag` for the user who owns the API token.
 - Guardrails (`services/guards.py`) are built once at import; Guardrails AI telemetry tracing is deliberately disabled (`gr_settings.disable_tracing = True`) — don't re-enable it. Toggles: `GUARD_INPUT_ENABLED` / `GUARD_OUTPUT_ENABLED` / `GUARD_BANNED_WORDS`.
 - Retrieval isolation lives in `services/vector_store.py` `search_chunks()` via a hard `user_id` filter — keep the filter mandatory, never weaken it.
 
@@ -71,8 +71,9 @@ AI service (`ai-service/`): Python **3.14** venv at `ai-service/.venv`; run `uvi
 - Every answer includes text, citations (`document_id`, `chunk_index`, snippet), and `route_taken` (`simple` | `multi_hop` | `blocked`, per `app/models.py`). The mandatory grounding check fails closed: unsupported claims → "I don't have enough information in the available documents."
 - Forms on the frontend use **react-hook-form + zod**; `@/*` path alias maps to the frontend root (there is no `src/`).
 
-## Scope discipline (PRD §2 phase goals + §2.7 Non-Goals)
+## Scope discipline (PRD §2 phase goals + §2.6 Non-Goals)
 
 - **Next up:** finish V0 burst rate limiting (see "Current state"), then V1 — LangGraph hardening (`retry_count`, `off_topic`/`blocked` route values, `fallback_response` node), true streaming, and minimal org tenancy (`organization_id` on `User`/`Document`/`Conversation`/`UsageDaily` + Qdrant filter).
-- **Do not build yet:** PDF/GitHub/URL ingestion, eval harness (older V1 notes); MCP server (V3 — Connect); Slack/Discord, RBAC/departments/admin UI (V4 — Teams & Integrations); memory layer / email verification / WhatsApp (deferred, non-goals). Voice input shipped in V2. Multi-hop RAG is in.
+- **Product ends at V3.** Do not build Slack, Discord, RBAC, departments, or an admin UI.
+- **Do not build yet:** PDF/GitHub/URL ingestion, eval harness (older V1 notes); memory layer / email verification / WhatsApp (deferred, non-goals). Voice input shipped in V2. Multi-hop RAG and the MCP server are in.
 - Note: the PRD has duplicate section numbers (`## 3` and `## 6` each appear twice) — cite headings, not numbers.

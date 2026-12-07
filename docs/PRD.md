@@ -25,7 +25,7 @@ Next.js (frontend) → Node.js (BFF: auth, quotas, system of record, SSE bridge)
                      Qdrant (doc_chunks, filtered by user_id)
 ```
 
-- **Node:** Auth (better-auth), quotas + burst rate limits (V0), usage metering, upload/chat, MCP (V3), channel gateway (V4). Never exposes FastAPI URL to frontend.
+- **Node:** Auth (better-auth), quotas + burst rate limits (V0), usage metering, upload/chat, MCP (V3). Never exposes FastAPI URL to frontend.
 - **FastAPI:** Stateless, trusts only service token. `/ingest` chunks+embeds (Gemini) → Qdrant; `/query` runs LangGraph → SSE back to Node.
 - **Qdrant:** All queries filtered by `user_id`. Keyword index on `user_id`.
 - **Frontend:** Next.js App Router, react-hook-form + zod, streams via SSE; citations in trailing `done` event.
@@ -86,12 +86,7 @@ final_answer → END
 - **Multi-hop:** `multi_hop_planner → retrieve_each (≤4) → synthesize` with dedup; reuse grounding/fallback.
 - **Connect:** MCP server on Node (`search_docs`, `get_document`, `query`, `create_flag`) with user context; external agents query with correct isolation.
 
-### 2.6 Goals (V4 — Teams & Integrations)
-- **Integrations:** Slack (Bolt) + Discord (`discord.js`); OAuth login + identity linking (unlinked refused).
-- **Chat behavior:** Non-streamed replies for channels (typing indicator + final/edit).
-- **Teams:** Departments/roles/permissions matrix; access-scoped retrieval (dept/role markers); leak-closed on ACL change.
-
-### 2.7 Non-Goals
+### 2.6 Non-Goals
 - No general-purpose chatbot (no small talk, no unrelated Q&A).
 - No real-time collaborative editing of docs.
 - No non-text file types (images, video).
@@ -103,18 +98,18 @@ final_answer → END
 
 ## 3. Architecture
 
-Three-tier system. **Strict, non-negotiable rule: the frontend and any external channel never call the AI service directly — all requests go through the Node backend**, which is the single auth boundary, the policy/quota boundary, and the system of record.
+Three-tier system. **Strict, non-negotiable rule: the frontend never calls the AI service directly — all requests go through the Node backend**, which is the single auth boundary, the policy/quota boundary, and the system of record.
 
 ```
-Next.js (frontend)                          External channels (V4): Slack / Discord
-   │ HTTPS (better-auth session cookie)          │ (OAuth-linked identities)
-   ▼                                            ▼
-Node.js (BFF / backend) ◄───────────────────────┘
+Next.js (frontend)
+   │ HTTPS (better-auth session cookie)
+   ▼
+Node.js (BFF / backend)
    │ - Auth & sessions (better-auth)
    │ - Postgres: users, documents, conversations, messages, usage/quota
    │ - Quotas + rate limiting (V0)
    │ - Document extraction (V1): md/txt, PDF, GitHub, web URL
-   │ - MCP server: search_docs, get_document, query, create_flag (V3) / Channel gateway (V4)
+   │ - MCP server: search_docs, get_document, query, create_flag (V3)
    │ - Calls FastAPI with a service-to-service token
    ▼
 FastAPI (AI service, stateless)
@@ -131,7 +126,6 @@ Qdrant (vector DB)
 - Chat interface with streaming responses and inline citations. Citations render on the stream-complete SSE event (they arrive in the trailing event, not with tokens).
 - Conversation history sidebar.
 - V0: friendly "daily limit reached" (`429`) states on chat and documents pages.
-- Stretch (post-V4): admin/audit page.
 
 ### 3.2 Backend (Node.js)
 - Framework: Express 5. ESM (`module: nodenext`); relative imports use explicit `.js` extensions.
@@ -142,7 +136,6 @@ Qdrant (vector DB)
   - **Document upload endpoint:** accepts file/URL/repo link, extracts raw text (V1: md/txt/PDF/GitHub/web via `extract.service.ts`), stores metadata, forwards content + provenance to FastAPI `/ingest`.
   - **Chat endpoint:** accepts question + conversation_id, checks quota, forwards to FastAPI `/query/stream` with service-to-service auth, streams the response back via SSE (token-by-token), persists message + citations + route.
   - **MCP server (V3):** `search_docs`, `get_document`, `query`, `create_flag` tools; all AI work still routed through FastAPI.
-  - **Channel gateway (V4):** thin adapters (`slack.adapter.ts`, `discord.adapter.ts`) normalizing inbound to `{identity, text}` and calling the same core chat path as the web UI, so quotas and metering apply identically.
   - Conversation CRUD endpoints.
   - **Never exposes FastAPI's URL or embedding/LLM logic to the frontend.**
 
@@ -161,7 +154,7 @@ Qdrant (vector DB)
 - Collection: `doc_chunks`.
 - Vector size matches the embedding model output (768 for the configured Gemini truncation).
 - Payload fields: `document_id`, `user_id`, `chunk_index`, `content_preview`, `title`, `source_type`, `source_url`, `page`, `heading`. A keyword index exists on `user_id` so filtered searches do not full-scan.
-- **All queries are filtered at the Qdrant query level** by `user_id`. V4 composes department/role access markers on top. No cross-user leakage, ever.
+- **All queries are filtered at the Qdrant query level** by `user_id`. No cross-user leakage, ever.
 
 ### 3.5 Code Quality & Language Standards
 - **Language:** TypeScript for the Next.js frontend and Node.js backend (strict mode in `tsconfig.json`). FastAPI is Python with type hints; Pydantic models for all request/response schemas.
@@ -183,8 +176,6 @@ Qdrant (vector DB)
 **Planned:**
 - **V0:** `UsageDaily` (userId,date,queryCount,uploadCount; unique[userId,date]) — Node-enforced
 - **V1:** `Document` += `sourceUrl,contentHash,fetchedAt,chunkConfig,embeddingModel`
-- **V2:** `LinkedIdentity` (userId,provider,externalId)
-- **V4:** `Membership`, `Department`, `Role`, `Permission`, `DocumentAcl`
 
 ---
 
@@ -219,14 +210,6 @@ V1 — provenance + feedback:
 - `Document` += `sourceUrl`, `contentHash` (dedup), `fetchedAt`, `chunkConfig`, `embeddingModel`.
 - `Message.feedback` enum (`none | up | down`) + `POST /api/chat/:messageId/feedback`.
 
-V2 — identity linking:
-- `LinkedIdentity { id, userId, provider, externalId, @@unique([provider, externalId]) }`.
-
-V4 — RBAC (concepts locked here; schema finalized when V4 is planned):
-- `Membership { userId, departmentId?, roleId }`
-- `Department { id, name }`
-- `Role`, `Permission` (resource × action matrix), `DocumentAcl` (scope: department | role | specific users).
-
 ---
 
 ## 6. API Contracts
@@ -238,13 +221,13 @@ POST /ingest
 Request:  { document_id, user_id, content, source_type, source_url?, title?, sections? }
 Response: { status: "embedded", chunks_created: <int> }     // usage.embedding_tokens added in V1+
 
-POST /query/stream   (SSE; used by web chat, and by Node internally for channels in V4)
+POST /query/stream   (SSE; used by web chat)
 Request:  { conversation_id, user_id, question, history: [{role, content}], top_k }
 Stream events:
   data: {"token": "word "}          (repeated until the answer completes)
   data: {"done": true, citations: [...], route_taken: "..."}   // usage added in V1+
 
-POST /query   (JSON; used for chat-app replies in V4 and ad-hoc testing)
+POST /query   (JSON; used by the MCP query tool and ad-hoc testing)
 Request:  same body as /query/stream
 Response: { answer, citations, route_taken }                  // usage added in V1+
 ```
@@ -269,11 +252,11 @@ FastAPI must never be called from the frontend directly. All FastAPI endpoints r
 
 ## 6. Non-Functional
 
-- **Isolation:** `user_id` at Qdrant (mandatory). Leak-closed on ACL changes (V4).
+- **Isolation:** `user_id` at Qdrant (mandatory).
 - **Quotas + rate limits (V0):** Daily quotas, lifetime caps, per-file size cap, per-user/IP burst (chat/upload/auth). Enforced by Node before work → `429` (never cut stream).
 - **Guardrails (V0):** `input_guard` (regex + Guardrails AI ProfanityFree) before classify; `grounding_check` fail-closed; `output_guard` (ProfanityFree+BanList) after final. Env-toggleable.
 - **Observability:** LangSmith on every run (spans, route, grounding, token usage).
-- **Streaming:** SSE FastAPI→Node→client; citations in trailing `done` event. Channels non-streamed (V4).
+- **Streaming:** SSE FastAPI→Node→client; citations in trailing `done` event.
 - **Security:** SSRF protection for URL ingestion (V2+), content-hash dedup, size caps, never expose secrets, never call FastAPI from frontend.
 - **Config:** Env-driven (`.env` only; never hardcoded). Never read/commit `.env` (use `.env.example`).
 - **Code:** TS strict (Node/Next), Python type hints (FastAPI). ESLint+Prettier per package. `pnpm` (frontend/backend), `uv` (ai-service). No comments unless asked.

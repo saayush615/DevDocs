@@ -27,10 +27,10 @@ An internal knowledge-assistant web app. Engineers upload docs (`.md`, `.txt`, a
 ## Architecture
 
 ```
-Next.js (frontend)            External channels (V4): Slack / Discord
-   │ HTTPS (session cookie)          │ (OAuth-linked identities)
-   ▼                                 ▼
-Node.js (BFF / backend) ◄───────────┘
+Next.js (frontend)
+   │ HTTPS (session cookie)
+   ▼
+Node.js (BFF / backend)
    │  Auth, quotas, system of record
    │  Calls FastAPI with a service-to-service token
    ▼
@@ -41,7 +41,7 @@ FastAPI (AI service, stateless)
 Qdrant (vector DB)
 ```
 
-**Non-negotiable rule:** the frontend and any external channel never call the AI service directly. All requests go through Node.
+**Non-negotiable rule:** the frontend never calls the AI service directly. All requests go through Node.
 
 ---
 
@@ -117,13 +117,8 @@ final_answer → END
 
 ### V3 — Multi-Hop + Connect
 - [x] **Multi-hop RAG:** `multi_hop_planner → retrieve_each (fan-out ≤4) → synthesize` with dedup; reuse grounding/fallback
-- [ ] MCP server on Node (`search_docs`, `get_document`, `query`, `create_flag`)
-- [ ] External agents can query a user's knowledge with correct isolation
-
-### V4 — Teams & Integrations
-- [ ] Slack adapter (Bolt) + Discord adapter (`discord.js`)
-- [ ] OAuth login & identity linking; unlinked identities refused
-- [ ] Non-streamed replies (typing indicator + final message)
+- [x] MCP server on Node (`search_docs`, `get_document`, `query`, `create_flag`)
+- [x] External agents can query a user's knowledge with correct isolation
 
 **Explicitly deferred:** WhatsApp, semantic memory layer (mem0-style), signup abuse guard (email verification/IP throttling), per-token usage metering (FastAPI-reported token budgets), BM25/cross-encoder retrieval upgrades, GitHub repo/URL ingestion (beyond MVP PDF), text-to-speech (TTS) for spoken answers.
 
