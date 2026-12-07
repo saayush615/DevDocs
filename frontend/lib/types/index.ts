@@ -3,3 +3,5 @@ export type { Conversation, Citation, Message, ConversationTitleValues } from ".
 export { conversationTitleSchema } from "./conversation";
 export type { QuotaUsage, Quota } from "./quota";
 export type { ApiResponse, SSETokenEvent, SSEDoneEvent } from "./http";
+export type { McpToken, CreatedMcpToken, Flag, McpTokenCreateValues } from "./mcp";
+export { mcpTokenCreateSchema } from "./mcp";

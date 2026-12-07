@@ -202,6 +202,31 @@ export default function Sidebar() {
           Documents
         </button>
 
+        <button
+          onClick={() => router.push("/connect")}
+          className={`mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+            pathname.startsWith("/connect")
+              ? "bg-fuchsia-400/10 text-zinc-100"
+              : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+          }`}
+        >
+          <svg
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M13.828 10.172a4 4 0 010 5.656l-3 3a4 4 0 01-5.656-5.656l1.5-1.5M10.172 13.828a4 4 0 010-5.656l3-3a4 4 0 015.656 5.656l-1.5 1.5"
+            />
+          </svg>
+          Connect
+        </button>
+
         {/* ── Quota meter: how much limit is left today ── */}
         <div className="mt-3">
           <QuotaMeter />
