@@ -4,7 +4,7 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { Errors } from '../lib/errorFactory.js';
 import { MAX_FILE_BYTES } from '../lib/quota.js';
-import { uploadDocument, listDocuments } from '../controllers/documents.controller.js';
+import { uploadDocument, listDocuments, getDocument } from '../controllers/documents.controller.js';
 import { uploadBurstLimiter } from '../middleware/rateLimit.js';
 
 export const documentsRouter = Router();
@@ -29,3 +29,4 @@ documentsRouter.post(
   asyncHandler(uploadDocument),
 );
 documentsRouter.get('/', asyncHandler(listDocuments));
+documentsRouter.get('/:id', asyncHandler(getDocument));

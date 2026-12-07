@@ -20,10 +20,15 @@ export async function runMcpGetDocument(userId: string, documentId: string) {
   });
   if (!doc) throw Errors.notFound('Document not found');
 
-  const chunks = await fetchDocumentChunks({
-    user_id: userId,
-    document_id: documentId,
-  });
+  // Chunks exist only after a successful embed. Pending, chunking, and failed
+  // rows have nothing readable, so skip the AI service call.
+  const chunks =
+    doc.status === 'embedded'
+      ? await fetchDocumentChunks({
+          user_id: userId,
+          document_id: documentId,
+        })
+      : [];
 
   return {
     id: doc.id,

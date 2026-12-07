@@ -1,5 +1,5 @@
 export { ApiError } from "./client";
-export { listDocuments, uploadDocument } from "./documents";
+export { listDocuments, uploadDocument, getDocument } from "./documents";
 export {
   createConversation,
   listConversations,

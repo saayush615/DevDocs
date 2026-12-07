@@ -1,4 +1,4 @@
-export type { DocumentStatus, Document } from "./document";
+export type { DocumentStatus, Document, DocumentChunk, DocumentDetail } from "./document";
 export type { Conversation, Citation, Message, ConversationTitleValues } from "./conversation";
 export { conversationTitleSchema } from "./conversation";
 export type { QuotaUsage, Quota } from "./quota";

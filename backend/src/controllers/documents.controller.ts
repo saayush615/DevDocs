@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { Errors } from '../lib/errorFactory.js';
 import type { AuthRequest } from '../middleware/requireAuth.js';
 import { ingestUploadedFile } from '../services/upload.service.js';
+import { runMcpGetDocument } from '../services/mcp.service.js';
 import { assertDailyQuota, assertLifetimeCap, recordUsage } from '../lib/quota.js';
 
 // POST /upload — multer puts the file on req.file.
@@ -22,6 +23,25 @@ export async function uploadDocument(req: AuthRequest, res: Response) {
     success: true,
     message: 'Document embedded',
     data: done,
+  });
+}
+
+// GET /:id — owned document plus its chunks, for the reader panel.
+export async function getDocument(req: AuthRequest, res: Response) {
+  const { id } = req.params;
+  if (typeof id !== 'string') throw Errors.notFound('Document not found');
+
+  const doc = await runMcpGetDocument(req.userId, id);
+  res.status(200).json({
+    success: true,
+    message: 'Document fetched',
+    data: {
+      id: doc.id,
+      title: doc.title,
+      sourceType: doc.source_type,
+      status: doc.status,
+      chunks: doc.chunks,
+    },
   });
 }
 

@@ -5,11 +5,13 @@ import { listDocuments } from "@/lib/api";
 import type { Document } from "@/lib/types";
 import Badge, { statusBadgeVariant } from "@/app/ui/Badge";
 import Spinner from "@/app/ui/Spinner";
+import DocumentReader from "@/components/DocumentReader";
 
 export default function DocumentList() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -24,8 +26,24 @@ export default function DocumentList() {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let cancelled = false;
+    listDocuments()
+      .then((data) => {
+        if (cancelled) return;
+        setDocuments(data);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load documents");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ── Polling: refresh every 3 seconds while documents are processing ──
   // Any document with status "pending" or "chunking" means we're still
@@ -93,36 +111,47 @@ export default function DocumentList() {
 
   // ── Document list ──
   return (
-    <div className="space-y-2">
-      {documents.map((doc) => {
-        // Get badge color + pulse based on document status
-        const badge = statusBadgeVariant(doc.status);
-        const isProcessing = doc.status === "pending" || doc.status === "chunking";
-        const detail = isProcessing ? "Processing…" : `${doc.chunkCount} chunks`;
+    <>
+      <div className="space-y-2">
+        {documents.map((doc) => {
+          // Get badge color + pulse based on document status
+          const badge = statusBadgeVariant(doc.status);
+          const isProcessing = doc.status === "pending" || doc.status === "chunking";
+          const detail = isProcessing ? "Processing…" : `${doc.chunkCount} chunks`;
 
-        return (
-          <div
-            key={doc.id}
-            className="flex items-center justify-between rounded-xl border border-white/10 bg-zinc-900/50 px-4 py-3 transition-colors hover:bg-zinc-900"
-          >
-            {/* Left side: title + metadata */}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-zinc-100">{doc.title}</p>
-              <p className="mt-0.5 text-xs text-zinc-500">
-                {doc.sourceType} · {detail} · {new Date(doc.createdAt).toLocaleDateString()}
-              </p>
-            </div>
+          return (
+            <button
+              key={doc.id}
+              type="button"
+              onClick={() => setSelectedId(doc.id)}
+              className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-zinc-900/50 px-4 py-3 text-left transition-colors hover:bg-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            >
+              {/* Left side: title + metadata */}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-zinc-100">{doc.title}</p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  {doc.sourceType} · {detail} · {new Date(doc.createdAt).toLocaleDateString()}
+                </p>
+              </div>
 
-            {/* Right side: status badge + processing spinner */}
-            <div className="ml-4 flex items-center gap-2">
-              {isProcessing && <Spinner size="sm" />}
-              <Badge variant={badge.variant} pulse={badge.pulse}>
-                {doc.status}
-              </Badge>
-            </div>
-          </div>
-        );
-      })}
-    </div>
+              {/* Right side: status badge + processing spinner */}
+              <div className="ml-4 flex items-center gap-2">
+                {isProcessing && <Spinner size="sm" />}
+                <Badge variant={badge.variant} pulse={badge.pulse}>
+                  {doc.status}
+                </Badge>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      {selectedId && (
+        <DocumentReader
+          key={selectedId}
+          documentId={selectedId}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
+    </>
   );
 }
